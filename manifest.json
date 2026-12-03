@@ -8,5 +8,5 @@
   "author": "Community",
   "version": "1.0.0",
   "description": "专为 TauriTavern 手机后台与 SillyTavern 打造的自动重试扩展：零延迟首Token流式拦截 [API 错误]/502/503/429/安全审查/空回/仅思考，内置生成期内存静音防冻结保活与切回前台自动补偿恢复。Mobile background-safe auto-retry extension for TauriTavern & SillyTavern.",
-  "homePage": ""
+  "homePage": "https://github.com/xi1225/tauritavern-bg-auto-retry"
 }

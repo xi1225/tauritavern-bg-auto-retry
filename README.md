@@ -40,7 +40,7 @@
 
 1. 打开 **TauriTavern** 或 **SillyTavern**，进入顶部 **扩展（Extensions）** 面板。
 2. 点击 **安装扩展（Install Extension）**。
-3. 粘贴本仓库的公开 `https://` 根地址（`https://github.com/RLLover/tauritavern-bg-auto-retry`），点击确认安装。
+3. 粘贴本仓库的公开 `https://` 根地址（`https://github.com/xi1225/tauritavern-bg-auto-retry`），点击确认安装。
 4. 安装完成后刷新页面或重启应用，即可在扩展面板中看到 **「后台防断自动重试」** 折叠卡片。
 
 > **TauriTavern 提示**：内置 `gitoxide` 安装器仅支持匿名公开的 `http(s)` 仓库根地址，请勿粘贴带 `/tree/main` 后缀或 SSH 格式的链接。
