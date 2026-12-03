@@ -143,45 +143,54 @@
 
 ---
 
-## 可选方案：部署 `optional-proxy/cloudflare-worker.js`（彻底摆脱 WebView 限制）
+## 可选方案：3 分钟免费部署「云端重试反代」（傻瓜式 4 步）
 
-如果你希望在手机切后台超过 1 分钟、**关闭静音保活**且**完全不影响听音乐**的前提下，依然实现全自动无缝重试，可以在 Cloudflare 免费部署本仓库附带的零依赖单文件反代脚本 [`optional-proxy/cloudflare-worker.js`](./optional-proxy/cloudflare-worker.js)。
+> **先说前提：这一步不是必做的！**
+> - 如果你只装了本插件、开着默认的 **「生成期静音保活」** 已经能稳定后台重试，**直接跳过这一节即可**。
+> - 只有当你**想切后台听歌/刷视频（不想被静音保活暂停声音）**，或者手机系统特别激进杀后台时，才需要部署这个免费反代。
+> - **一句话原理**：以前是 `手机酒馆 → 你的 PG 反代`；部署后变成 `手机酒馆 → 你的免费 Cloudflare 壳子 → 你的 PG 反代`。遇到 502/503/429/空回/安全审查时，云端壳子会自己帮你重刷，**手机不用醒着也能拿到正常回复**。
 
-### 为什么它能 100% 脱离 WebView？
-- TauriTavern 的 Rust 后端只需与 Cloudflare Worker 维持**同一条**持久 SSE 连接，因此 Android 前台服务 `AiGenerationForegroundService` 全程不中断，完全不需要 WebView JS 醒着发起新请求。
-- Worker 负责向上游 LLM 发起请求，在流式模式下同样采用**首 Token 窥探 + 直通**：遇到 408/429/5xx、断网、安全审查或空回时，Worker 在云端自动退避重试，并在等待期间每隔数秒向手机回传 SSE 注释 `: keep-alive\n\n` 保活链路；拿到首个有效正文 Token 后立即零缓冲实时透传。
+### 只需 4 步（全程网页点鼠标，不用装任何软件）
 
-### 部署步骤 A：Cloudflare 网页控制台（3 分钟，免费版即可）
+#### 第 1 步：打开 Cloudflare 新建一个免费 Worker
+1. 注册并登录 [Cloudflare 官网](https://dash.cloudflare.com/)（完全免费，每天 10 万次请求额度）。
+2. 左侧菜单点击 **Workers 和 Pages（Workers & Pages）** → **创建（Create）** → **创建 Worker（Create Worker）**。
+3. 随便起个名字（例如 `my-pg-retry`），点右下角 **部署（Deploy）**。
 
-1. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/)，进入 **Workers & Pages → Create → Create Worker**，命名后点击创建。
-2. 点击 **Edit code**，将 [`optional-proxy/cloudflare-worker.js`](./optional-proxy/cloudflare-worker.js) 全文复制粘贴替换原有代码，点击右上角 **Deploy**。
-3. 进入该 Worker 的 **Settings → Variables and Secrets**，添加以下环境变量：
+#### 第 2 步：把反代代码复制粘贴进去
+1. 点 **编辑代码（Edit code）**。
+2. 打开本仓库的 [`optional-proxy/cloudflare-worker.js`](./optional-proxy/cloudflare-worker.js)，**全选复制**里面所有代码。
+3. 回到 Cloudflare 编辑器，把原来的示例全删掉，**粘贴进去**，点右上角 **部署（Deploy）**。
 
-| 变量名 | 是否必填 | 说明与示例 |
-| --- | :---: | --- |
-| `UPSTREAM_BASE_URL` | **必填** | 上游 API 根地址，例如 `https://api.openai.com`、`https://generativelanguage.googleapis.com` 或你的中转站地址 |
-| `PROXY_ACCESS_TOKEN` | 建议填写 | 自定义访问密钥（Secret）。**安全保护**：仅当配置且请求携带匹配的 `X-Proxy-Token`（或 `?proxy_token=`）时，才允许使用 `X-Target-Base-Url` 动态切换上游，默认杜绝开放代理滥用 |
-| `MAX_RETRIES` | 可选 | 默认最大重试次数，未填时默认为 `4`（安全上限 `10`） |
+#### 第 3 步：只填 1 个环境变量（你的 PG 反代地址）
+1. 退出代码页，进入这个 Worker 的 **设置（Settings）→ 变量和机密（Variables and Secrets）** → 点 **添加（Add）**。
+2. 类型选 **文本（Text）**，只填下面这一项即可，然后点 **部署（Deploy）** 保存：
+   - **变量名称**：`UPSTREAM_BASE_URL`
+   - **值**：填你**原来在酒馆里填的 PG 反代地址**（例如 `https://xxx.hf.space` 或 `https://你的反代域名`，**末尾不要加 `/v1` 也不要加斜杠**）
+   > 其他变量（如 `MAX_RETRIES` 默认重试 4 次）**全部不用填**，新手先别管。
 
-### 部署步骤 B：Wrangler CLI 一键部署
+#### 第 4 步：把酒馆里的 API 地址换成新的 Worker 地址
+1. 在 Worker 概览页复制分配给你的网址，长得像 `https://my-pg-retry.你的用户名.workers.dev`。
+2. 打开手机 **TauriTavern → API 连接设置**：
+   - **反代地址 / 自定义端点**：把原来的 PG 反代地址，替换成上面复制的新网址（如果你的 PG 反代原本以 `/v1` 结尾，这里就填 `https://my-pg-retry.你的用户名.workers.dev/v1`）。
+   - **API Key、模型名（如 `gemini-4-neon`）**：**全部保持原样不用改**！
+3. 如果你用这套云端反代，就可以在插件设置里把 **「生成期静音保活」关掉**，从此后台随便听歌，报错照样自动重试。
 
-```bash
-wrangler init tt-retry-proxy
-cp optional-proxy/cloudflare-worker.js tt-retry-proxy/src/index.js
-cd tt-retry-proxy
-wrangler secret put PROXY_ACCESS_TOKEN
-wrangler deploy --var UPSTREAM_BASE_URL:https://api.openai.com --var MAX_RETRIES:4
-```
+<details>
+<summary>进阶选项（可选，普通用户无需展开：改重试次数 / 多渠道切换 / CLI 部署）</summary>
 
-### 在 TauriTavern / SillyTavern 中接入
-
-- **OpenAI 兼容接口（Custom / 各类中转）**：将自定义反代地址（Reverse Proxy / Custom Endpoint）改为你的 Worker 地址，例如：
-  `https://your-worker.your-name.workers.dev/v1`（Worker 会自动去重 `/v1` 路径，不会出现 `/v1/v1` 错误）。
-- **Gemini 兼容接口**：将 `UPSTREAM_BASE_URL` 设为 `https://generativelanguage.googleapis.com`，自定义反代地址填 `https://your-worker.your-name.workers.dev`。
-- **可选请求头**（可在酒馆「自定义请求头 / Additional Headers」中添加）：
-  - `X-Proxy-Token`：与 `PROXY_ACCESS_TOKEN` 一致（也支持 URL 参数 `?proxy_token=...`）。
-  - `X-Target-Base-Url`：在配置并通过 `PROXY_ACCESS_TOKEN` 校验后，可按预设动态指定上游域名，实现一个 Worker 代理多个渠道。
-  - `X-Max-Retries`：按需覆盖单次请求的重试次数（`0–10`）。
+- **自定义默认重试次数**：在 Worker 环境变量里加一项 `MAX_RETRIES`，值填 `1`～`10`（默认 `4`）。
+- **一个 Worker 代理多个反代地址**：在 Worker 环境变量里新增 Secret `PROXY_ACCESS_TOKEN`（自定义密码），然后在酒馆「自定义请求头」填 `X-Proxy-Token: 你的密码` 和 `X-Target-Base-Url: https://目标反代域名`。
+- **单次覆盖重试次数**：请求头加 `X-Max-Retries: 6`。
+- **国内直连提示**：部分地区直连 `*.workers.dev` 可能需要开梯子，或在 Cloudflare Worker 里绑定一个自己的域名（Settings → Domains & Routes）。
+- **Wrangler CLI 部署**：
+  ```bash
+  wrangler init tt-retry-proxy
+  cp optional-proxy/cloudflare-worker.js tt-retry-proxy/src/index.js
+  cd tt-retry-proxy
+  wrangler deploy --var UPSTREAM_BASE_URL:https://你的PG反代域名 --var MAX_RETRIES:4
+  ```
+</details>
 
 ---
 
